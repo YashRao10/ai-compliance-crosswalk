@@ -17,7 +17,7 @@ from controls import load_controls
 from history import dates_for, load_history, record_snapshot
 from remediation import current_status, history_for, load_log
 from report import REPORTS_DIR, compute_summary, load_findings
-from visuals import EXTRA_CSS, EXTRA_SCRIPT, render_control_map, render_hero_scene
+from visuals import EXTRA_CSS, EXTRA_SCRIPT, render_control_map, render_hero_scene, render_radar, render_remediation_board
 
 SUBJECTS = ["portfolio-sync", "do178c-build-test", "self-learning-agent"]
 
@@ -621,6 +621,11 @@ PAGE_TEMPLATE = """<!doctype html>
   </section>
 
   <section class="reveal">
+    <h2>Coverage radar</h2>
+    {radar}
+  </section>
+
+  <section class="reveal">
     <h2>Coverage by subject</h2>
     {legend}
     {subject_bars}
@@ -634,7 +639,8 @@ PAGE_TEMPLATE = """<!doctype html>
 
   <section class="reveal">
     <h2>Remediation tracker</h2>
-    {remediation_html}
+    {remediation_board}
+    <details class="full-log"><summary>Full remediation log</summary>{remediation_html}</details>
   </section>
 
   <section class="reveal">
@@ -693,6 +699,8 @@ def build() -> Path:
         assessed_at=html.escape(today),
         kpi_tiles=kpi_tiles,
         hero_scene=render_hero_scene(summaries, SUBJECTS),
+        radar=render_radar(controls, {sub: findings_lookup(all_findings[sub]) for sub in SUBJECTS}, SUBJECTS),
+        remediation_board=render_remediation_board(current_status(load_log()), controls_by_id_map, SUBJECTS),
         control_map=render_control_map(controls, {sub: findings_lookup(all_findings[sub]) for sub in SUBJECTS}, SUBJECTS),
         extra_css=EXTRA_CSS,
         extra_script=EXTRA_SCRIPT,

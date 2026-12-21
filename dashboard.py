@@ -701,6 +701,7 @@ def plain_punctuation(html_text: str) -> str:
         node = node.replace(" \u2014 ", ", ").replace("\u2014", "-")
         return ">" + node + "<"
 
+    html_text = html_text.replace("&mdash;", "\u2014").replace("&#8212;", "\u2014").replace("&#x2014;", "\u2014")
     parts = re.split(r"(<script.*?</script>|<style.*?</style>)", html_text, flags=re.S)
     for i in range(0, len(parts), 2):
         parts[i] = re.sub(r">([^<]*)<", clean_node, parts[i])

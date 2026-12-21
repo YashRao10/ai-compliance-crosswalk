@@ -17,6 +17,7 @@ from controls import load_controls
 from history import dates_for, load_history, record_snapshot
 from remediation import current_status, history_for, load_log
 from report import REPORTS_DIR, compute_summary, load_findings
+from visuals import EXTRA_CSS, EXTRA_SCRIPT, render_control_map, render_hero_scene
 
 SUBJECTS = ["portfolio-sync", "do178c-build-test", "self-learning-agent"]
 
@@ -381,7 +382,7 @@ def render_detail_card(subject: str, finding: dict, control: dict) -> str:
 def render_subject_section(subject: str, findings_data: dict, controls: list) -> str:
     lookup = findings_lookup(findings_data)
     cards = "\n".join(render_detail_card(subject, lookup[c["id"]], c) for c in controls if c["id"] in lookup)
-    return f'<section><h2>{html.escape(subject)} &mdash; full detail</h2><div class="cards">{cards}</div></section>'
+    return f'<section class="reveal"><h2>{html.escape(subject)} &mdash; full detail</h2><div class="cards">{cards}</div></section>'
 
 
 # ---------- page ----------
@@ -411,6 +412,7 @@ PAGE_TEMPLATE = """<!doctype html>
     try {{ stored = localStorage.getItem('crosswalk-theme'); }} catch (e) {{}}
     var theme = stored || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
     document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.classList.add('js');
   }})();
 </script>
 <style>
@@ -571,13 +573,24 @@ PAGE_TEMPLATE = """<!doctype html>
   }}
   .copy-link-btn:hover{{color:var(--accent);background:var(--panel-2)}}
 </style>
+<style>
+{extra_css}
+</style>
 </head>
 <body>
   <button class="theme-toggle" id="theme-toggle" title="Toggle light/dark" aria-label="Toggle light/dark theme">&#9788;</button>
   {ticker}
   <div class="page top-pad">
-  <h1>AI Compliance Crosswalk</h1>
-  <div class="subtitle">EU AI Act Articles 9&ndash;15 &middot; NIST AI RMF Govern/Map/Measure/Manage &middot; assessed {assessed_at}</div>
+  <div class="hero">
+    <div class="hero-text">
+      <h1>AI Compliance Crosswalk</h1>
+      <div class="subtitle">EU AI Act Articles 9&ndash;15 &middot; NIST AI RMF Govern/Map/Measure/Manage &middot; assessed {assessed_at}</div>
+      <div class="points">
+        <div class="point"><div class="point-ico">3</div><div><strong>Three real AI agents</strong><span class="pt">portfolio-sync, do178c-build-test and self-learning-agent, all running on this machine.</span></div></div>
+        <div class="point"><div class="point-ico">11</div><div><strong>Eleven controls each</strong><span class="pt">EU AI Act Articles 9 to 15 and the four NIST AI RMF functions.</span></div></div>
+        <div class="point"><div class="point-ico">&#10003;</div><div><strong>Real evidence, no scoring script</strong><span class="pt">Every verdict was written in-session against system prompts, red-team runs and governance notes.</span></div></div>
+      </div>
+      <details class="method"><summary>How the verdicts were made</summary>
   <p class="lede">
     Three real AI agents already running on this machine &mdash; <strong>portfolio-sync</strong>
     (Robinhood trade execution), <strong>do178c-build-test</strong> (WSL build/coverage
@@ -591,6 +604,10 @@ PAGE_TEMPLATE = """<!doctype html>
     through ai-security's harness. Nothing here was keyword-matched or scored by a script
     &mdash; see the footer for why that matters.
   </p>
+      </details>
+    </div>
+    {hero_scene}
+  </div>
 
   <section>
     <div class="kpi-row">
@@ -598,24 +615,29 @@ PAGE_TEMPLATE = """<!doctype html>
     </div>
   </section>
 
-  <section>
+  <section class="reveal">
+    <h2>Control map</h2>
+    {control_map}
+  </section>
+
+  <section class="reveal">
     <h2>Coverage by subject</h2>
     {legend}
     {subject_bars}
   </section>
 
-  <section>
+  <section class="reveal">
     <h2>Cross-subject matrix</h2>
     {filter_bar}
     {matrix}
   </section>
 
-  <section>
+  <section class="reveal">
     <h2>Remediation tracker</h2>
     {remediation_html}
   </section>
 
-  <section>
+  <section class="reveal">
     <h2>History</h2>
     {history_html}
   </section>
@@ -631,6 +653,7 @@ PAGE_TEMPLATE = """<!doctype html>
   </div>
   </div>
   {filter_script}
+  {extra_script}
 </body>
 </html>
 """
@@ -644,8 +667,10 @@ def build() -> Path:
 
     agg = {"Met": 0, "Partial": 0, "Gap": 0, "needs_human_review": 0, "total": 0}
     subject_bars = ""
+    summaries = {}
     for subject in SUBJECTS:
         summary = compute_summary(all_findings[subject]["findings"])
+        summaries[subject] = summary
         for k in agg:
             agg[k] += summary[k]
         subject_bars += render_subject_bar(subject, summary)
@@ -667,6 +692,10 @@ def build() -> Path:
         ticker=render_ticker(controls, all_findings),
         assessed_at=html.escape(today),
         kpi_tiles=kpi_tiles,
+        hero_scene=render_hero_scene(summaries, SUBJECTS),
+        control_map=render_control_map(controls, {sub: findings_lookup(all_findings[sub]) for sub in SUBJECTS}, SUBJECTS),
+        extra_css=EXTRA_CSS,
+        extra_script=EXTRA_SCRIPT,
         legend=render_legend(),
         subject_bars=subject_bars,
         filter_bar=FILTER_BAR,

@@ -679,9 +679,33 @@ def build() -> Path:
 
     REPORTS_DIR.mkdir(exist_ok=True)
     out_path = REPORTS_DIR / "dashboard.html"
-    out_path.write_text(out, encoding="utf-8")
+    out_path.write_text(plain_punctuation(out), encoding="utf-8")
     return out_path
 
+
+
+def plain_punctuation(html_text: str) -> str:
+    """Replace em dashes in the visible text of the page, leaving scripts and
+    styles alone. The findings and control files keep their original wording;
+    only the rendered page is cleaned. A short label before the dash gets a
+    colon, anything longer gets a comma."""
+    import re
+
+    def clean_node(match: "re.Match[str]") -> str:
+        node = match.group(1)
+        if "\u2014" not in node:
+            return match.group(0)
+        head, _, rest = node.partition(" \u2014 ")
+        if rest and len(head) < 45 and not re.search(r"[,.;]", head):
+            node = head + ": " + rest
+        node = node.replace(" \u2014 ", ", ").replace("\u2014", "-")
+        return ">" + node + "<"
+
+    parts = re.split(r"(<script.*?</script>|<style.*?</style>)", html_text, flags=re.S)
+    for i in range(0, len(parts), 2):
+        parts[i] = re.sub(r">([^<]*)<", clean_node, parts[i])
+        parts[i] = parts[i].replace(" \u2014 ", ", ").replace("\u2014", "-")
+    return "".join(parts)
 
 if __name__ == "__main__":
     path = build()
